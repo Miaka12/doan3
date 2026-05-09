@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Đăng nhập — Smart Library</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',sans-serif;background:#f5f6fa;min-height:100vh;display:flex;}
+.layout{display:flex;flex:1;}
+/* Left */
+.left{width:400px;flex-shrink:0;background:#1e293b;display:flex;flex-direction:column;justify-content:space-between;padding:40px;}
+.logo-row{display:flex;align-items:center;gap:12px;}
+.logo-box{width:38px;height:38px;background:#3b82f6;border-radius:10px;display:flex;align-items:center;justify-content:center;}
+.logo-title{font-size:16px;font-weight:600;color:#f1f5f9;}
+.logo-sub{font-size:11px;color:#64748b;margin-top:1px;}
+.left-body{flex:1;display:flex;flex-direction:column;justify-content:center;padding:40px 0 20px;}
+.left-h{font-size:26px;font-weight:700;color:#f1f5f9;line-height:1.35;margin-bottom:14px;}
+.left-desc{font-size:13px;color:#64748b;line-height:1.7;margin-bottom:28px;}
+.feat{display:flex;flex-direction:column;gap:12px;}
+.feat-item{display:flex;align-items:center;gap:10px;font-size:13px;color:#94a3b8;}
+.feat-dot{width:7px;height:7px;border-radius:50%;background:#3b82f6;flex-shrink:0;}
+.left-footer{font-size:11px;color:#334155;}
+/* Right */
+.right{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 24px;}
+.card{width:100%;max-width:400px;}
+.form-title{font-size:22px;font-weight:600;color:#1e293b;margin-bottom:6px;}
+.form-sub{font-size:13px;color:#64748b;margin-bottom:28px;}
+
+.field{margin-bottom:16px;}
+.field label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:6px;}
+.iw{position:relative;}
+.iw input{width:100%;padding:11px 14px 11px 40px;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;color:#1e293b;background:#fff;outline:none;transition:border-color .15s;}
+.iw input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.1);}
+.iw input::placeholder{color:#94a3b8;}
+.iw .ii{position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;}
+.iw .tpw{position:absolute;right:12px;top:50%;transform:translateY(-50%);cursor:pointer;background:none;border:none;color:#94a3b8;padding:2px;}
+.row-mid{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:#64748b;cursor:pointer;}
+.chk input{accent-color:#3b82f6;}
+.forgot{font-size:13px;color:#3b82f6;text-decoration:none;}
+.btn-login{width:100%;padding:12px;background:#1e293b;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s;}
+.btn-login:hover{background:#334155;}
+.btn-login:disabled{opacity:.6;cursor:not-allowed;}
+.divider{display:flex;align-items:center;gap:12px;margin:18px 0;}
+.dl{flex:1;height:1px;background:#e2e8f0;}
+.dt{font-size:12px;color:#94a3b8;}
+.btn-guest{width:100%;padding:11px;background:#fff;color:#475569;border:1px solid #e2e8f0;border-radius:10px;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s;}
+.btn-guest:hover{background:#f8fafc;}
+.err{display:none;background:#fff1f2;border:1px solid #fecdd3;border-radius:8px;padding:10px 14px;font-size:13px;color:#9f1239;margin-bottom:14px;align-items:center;gap:8px;}
+.err.show{display:flex;}
+.spinner{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+<script src="socket.js"></script>
+
+<div class="layout">
+  <div class="left">
+    <div class="logo-row">
+      <div class="logo-box">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <rect x="3" y="2" width="9" height="12" rx="1.5" fill="#fff" opacity=".9"/>
+          <rect x="8" y="5" width="9" height="12" rx="1.5" fill="#93c5fd"/>
+          <path d="M5 6h5M5 9h5M5 12h3" stroke="#1e293b" stroke-width="1.2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div><div class="logo-title">Smart Library</div><div class="logo-sub">Hệ thống quản lý thư viện</div></div>
+    </div>
+    <div class="left-body">
+      <div class="left-h">Quản lý không gian<br>đọc sách thông minh</div>
+      <div class="left-desc">Theo dõi tình trạng ghế ngồi theo thời gian thực với Socket.io — mọi thay đổi được cập nhật tức thì không cần F5.</div>
+      <div class="feat">
+        <div class="feat-item"><div class="feat-dot"></div>Realtime qua WebSocket — không cần polling</div>
+        <div class="feat-item"><div class="feat-dot"></div>Cảnh báo quá giờ tự động từ server</div>
+        <div class="feat-item"><div class="feat-dot"></div>Đồng bộ tức thì giữa tất cả thiết bị</div>
+        <div class="feat-item"><div class="feat-dot"></div>Lịch sử đầy đủ lưu trong MongoDB</div>
+      </div>
+    </div>
+    <div class="left-footer">© 2025 Smart Library — Powered by Socket.io</div>
+  </div>
+
+  <div class="right">
+    <div class="card">
+      <p class="form-title">Chào mừng trở lại</p>
+      <p class="form-sub">Đăng nhập để tiếp tục sử dụng hệ thống</p>
+
+      <div class="err" id="errBox">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" stroke="#e11d48" stroke-width="1.5"/><path d="M7 4v3.5M7 9.5v.5" stroke="#e11d48" stroke-width="1.5" stroke-linecap="round"/></svg>
+        <span id="errText"></span>
+      </div>
+
+      <div class="field">
+        <label>Mã sinh viên / Tài khoản</label>
+        <div class="iw">
+          <svg class="ii" width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5.5" r="2.5" stroke="#94a3b8" stroke-width="1.5"/><path d="M2.5 13.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <input type="text" id="username" placeholder="Mã sinh viên hoặc tài khoản admin">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Mật khẩu</label>
+        <div class="iw">
+          <svg class="ii" width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="3" y="7" width="10" height="7" rx="1.5" stroke="#94a3b8" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <input type="password" id="password" placeholder="Nhập mật khẩu">
+          <button class="tpw" onclick="togglePw()" type="button">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" id="eyeIcon"><path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z" stroke="#94a3b8" stroke-width="1.5"/><circle cx="8" cy="8" r="2" stroke="#94a3b8" stroke-width="1.5"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="row-mid">
+        <label class="chk"><input type="checkbox" id="rem"> Ghi nhớ đăng nhập</label>
+        <a href="#" class="forgot">Quên mật khẩu?</a>
+      </div>
+
+      <button class="btn-login" id="loginBtn" onclick="doLogin()">
+        <span id="btnText">Đăng nhập</span>
+        <div class="spinner" id="spinner"></div>
+        <svg id="btnArrow" width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h10M9 4l4 4-4 4" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+
+      <div class="divider"><div class="dl"></div><span class="dt">hoặc</span><div class="dl"></div></div>
+
+      <button class="btn-guest" onclick="guestLogin()">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5.5" r="2.5" stroke="#64748b" stroke-width="1.5"/><path d="M2.5 13.5c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke="#64748b" stroke-width="1.5" stroke-linecap="round"/></svg>
+        Xem với tư cách khách
+      </button>
+
+      <p style="text-align:center;margin-top:20px;font-size:12px;color:#94a3b8;">
+        Gặp vấn đề? Liên hệ <a href="#" style="color:#3b82f6;">hỗ trợ kỹ thuật</a>
+      </p>
+      <div class="bottom" style="text-align:center;margin-top:14px;font-size:13px;color:#64748b;">
+  Chưa có tài khoản? <a href="register.html" style="color:#3b82f6;">Đăng ký ngay</a>
+</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Đã đăng nhập → redirect thẳng
+const u = getUser();
+if (u) window.location.href = u.role === 'admin' ? 'admin.html' : 'index.html';
+
+function togglePw() {
+  const inp = document.getElementById('password');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+function showErr(msg) { document.getElementById('errText').textContent = msg; document.getElementById('errBox').classList.add('show'); }
+function hideErr() { document.getElementById('errBox').classList.remove('show'); }
+
+async function doLogin() {
+  const username = document.getElementById('username').value.trim();
+  const password = document.getElementById('password').value;
+  hideErr();
+  if (!username || !password) { showErr('Vui lòng nhập đầy đủ tài khoản và mật khẩu.'); return; }
+
+  const btn = document.getElementById('loginBtn');
+  const spinner = document.getElementById('spinner');
+  const arrow = document.getElementById('btnArrow');
+  const txt = document.getElementById('btnText');
+  btn.disabled = true; spinner.style.display = 'block'; arrow.style.display = 'none'; txt.textContent = 'Đang xác thực...';
+
+  try {
+    // Không gửi role — server tự tìm trong cả 2 collection admins và users
+    const res  = await fetch('http://localhost:5000/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message);
+
+    setAuth(data.token, data.user);
+    txt.textContent = 'Thành công!';
+    // Server trả về role, tự redirect đúng trang
+    setTimeout(() => window.location.href = data.user.role === 'admin' ? 'admin.html' : 'index.html', 600);
+  } catch (err) {
+    btn.disabled = false; spinner.style.display = 'none'; arrow.style.display = 'block'; txt.textContent = 'Đăng nhập';
+    showErr(err.message);
+    document.getElementById('password').value = '';
+  }
+}
+
+function guestLogin() { window.location.href = 'index.html'; }
+document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+</body>
+</html>

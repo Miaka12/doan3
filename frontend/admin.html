@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel — Smart Library</title>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',sans-serif;background:#f5f6fa;min-height:100vh;display:flex;}
+.sidebar{width:240px;min-height:100vh;background:#1e293b;display:flex;flex-direction:column;flex-shrink:0;}
+.sidebar-logo{padding:20px;border-bottom:1px solid #334155;}
+.sl-title{font-size:14px;font-weight:600;color:#f1f5f9;}
+.sl-sub{font-size:11px;color:#64748b;margin-top:2px;}
+.sidebar-nav{padding:12px;flex:1;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#94a3b8;font-size:13px;cursor:pointer;text-decoration:none;transition:all .15s;margin-bottom:4px;}
+.nav-item:hover{background:#334155;color:#f1f5f9;}
+.nav-item.active{background:#3b82f6;color:#fff;}
+.nav-icon{width:16px;height:16px;flex-shrink:0;}
+.sock-sidebar{display:flex;align-items:center;gap:6px;font-size:11px;padding:6px 12px;margin:4px 12px;border-radius:8px;}
+.sock-sidebar.connected{color:#4ade80;background:rgba(74,222,128,.08);}
+.sock-sidebar.disconnected{color:#f87171;background:rgba(248,113,113,.08);}
+.sock-sidebar.connecting{color:#fbbf24;background:rgba(251,191,36,.08);}
+.sock-mini-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1.4s infinite;flex-shrink:0;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.2;}}
+.sidebar-footer{padding:14px 16px;border-top:1px solid #334155;}
+.user-info{font-size:12px;color:#64748b;margin-bottom:8px;}
+.logout-sb{width:100%;padding:7px;border-radius:8px;border:1px solid #334155;background:transparent;color:#94a3b8;font-size:12px;cursor:pointer;transition:all .15s;}
+.logout-sb:hover{background:#334155;color:#fff;}
+.main{flex:1;overflow:auto;}
+.topbar{background:#fff;border-bottom:1px solid #e2e8f0;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;}
+.topbar-title{font-size:15px;font-weight:600;color:#1e293b;}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+.search{padding:8px 14px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;width:220px;outline:none;color:#1e293b;background:#f8fafc;}
+.search:focus{border-color:#3b82f6;background:#fff;}
+.clock-badge{font-size:12px;color:#64748b;font-variant-numeric:tabular-nums;background:#f1f5f9;padding:5px 12px;border-radius:20px;}
+.cc-badge{font-size:11px;color:#3b82f6;background:rgba(59,130,246,.1);padding:4px 10px;border-radius:20px;}
+.content{padding:24px;}
+.warn-strip{display:none;background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:12px 16px;margin-bottom:20px;font-size:13px;color:#9a3412;align-items:center;gap:10px;flex-wrap:wrap;}
+.warn-strip.show{display:flex;}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px;}
+.sc{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px 18px;transition:all .2s;}
+.sc-label{font-size:11px;color:#64748b;margin-bottom:6px;}
+.sc-num{font-size:24px;font-weight:600;transition:all .2s;}
+.sc-num.flash{transform:scale(1.15);}
+.sc-trend{font-size:11px;color:#94a3b8;margin-top:4px;}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;margin-bottom:20px;}
+.card-hdr{padding:14px 20px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;}
+.card-hdr-title{font-size:14px;font-weight:600;color:#1e293b;}
+.filter-tabs{display:flex;gap:6px;}
+.ftab{font-size:11px;padding:4px 12px;border-radius:20px;border:1px solid #e2e8f0;background:#fff;cursor:pointer;color:#64748b;transition:all .15s;}
+.ftab:hover{border-color:#94a3b8;}
+.ftab.active{background:#1e293b;color:#fff;border-color:#1e293b;}
+table{width:100%;border-collapse:collapse;table-layout:fixed;}
+thead tr{background:#f8fafc;}
+th{padding:11px 14px;text-align:left;font-size:11px;font-weight:600;color:#64748b;border-bottom:1px solid #e2e8f0;letter-spacing:.04em;text-transform:uppercase;}
+td{padding:12px 14px;font-size:13px;color:#1e293b;border-bottom:1px solid #f1f5f9;vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:#fafbfc;}
+tr.row-new td{animation:rowFlash .5s ease;}
+@keyframes rowFlash{0%{background:#eff6ff;}100%{background:transparent;}}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500;}
+.badge-occ{background:#fff1f2;color:#9f1239;}
+.badge-hogg{background:#fffbeb;color:#92400e;}
+.badge-warn{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;}
+.badge-dot{width:6px;height:6px;border-radius:50%;}
+.timer-cell{font-variant-numeric:tabular-nums;font-size:13px;font-weight:500;}
+.t-ok{color:#1e293b;}.t-near{color:#d97706;}.t-over{color:#dc2626;font-weight:600;}
+.progress-bar{height:4px;border-radius:2px;background:#e2e8f0;margin-top:4px;}
+.progress-fill{height:100%;border-radius:2px;transition:width .5s,background .5s;}
+.action-btn{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;cursor:pointer;color:#475569;transition:all .15s;}
+.action-btn:hover{background:#f1f5f9;}
+.action-btn.warn{border-color:#fde68a;background:#fffbeb;color:#92400e;}
+.action-btn.danger{border-color:#fecdd3;background:#fff1f2;color:#9f1239;}
+.empty-row td{text-align:center;color:#94a3b8;padding:32px;}
+.log-action{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;}
+.la-occupied{background:#fff1f2;color:#9f1239;}
+.la-released{background:#f0fdf4;color:#14532d;}
+.la-reported{background:#fffbeb;color:#92400e;}
+.la-force_released{background:#fef2f2;color:#7f1d1d;}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center;}
+.modal-overlay.show{display:flex;}
+.modal{background:#fff;border-radius:16px;border:1px solid #e2e8f0;padding:24px;width:340px;}
+.modal h2{font-size:15px;font-weight:600;color:#1e293b;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #f1f5f9;}
+.dr{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f8fafc;}
+.dr:last-of-type{border-bottom:none;}
+.dl{font-size:12px;color:#64748b;}.dv{font-size:13px;color:#1e293b;font-weight:500;}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;}
+.mbtn{font-size:13px;padding:8px 16px;border-radius:8px;border:1px solid #e2e8f0;cursor:pointer;background:#fff;color:#1e293b;}
+.mbtn:hover{background:#f1f5f9;}
+.mbtn.primary{background:#1e293b;color:#fff;border-color:#1e293b;}
+.mbtn.danger{background:#fff1f2;color:#9f1239;border-color:#fecdd3;}
+.toast{display:none;position:fixed;bottom:24px;right:24px;background:#1e293b;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;z-index:200;}
+.toast.show{display:block;}
+.tab-section{display:none;}.tab-section.active{display:block;}
+.page-tabs{display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid #e2e8f0;}
+.ptab{font-size:13px;padding:10px 16px;cursor:pointer;color:#64748b;border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none;transition:all .15s;}
+.ptab:hover{color:#1e293b;}
+.ptab.active{color:#1e293b;border-bottom-color:#1e293b;font-weight:600;}
+</style>
+</head>
+<body>
+<script src="socket.js"></script>
+
+<div class="sidebar">
+  <div class="sidebar-logo">
+    <div class="sl-title">📚 Smart Library</div>
+    <div class="sl-sub">Admin Panel</div>
+  </div>
+  <nav class="sidebar-nav">
+    <a class="nav-item" href="index.html">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1.5" fill="#94a3b8"/><rect x="9" y="1" width="6" height="6" rx="1.5" fill="#94a3b8"/><rect x="1" y="9" width="6" height="6" rx="1.5" fill="#94a3b8"/><rect x="9" y="9" width="6" height="6" rx="1.5" fill="#94a3b8"/></svg>
+      Xem sơ đồ ghế
+    </a>
+    <a class="nav-item active" href="admin.html">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><circle cx="6" cy="5" r="3" fill="#fff"/><path d="M1 13c0-2.8 2.2-5 5-5s5 2.2 5 5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Quản lý người ngồi
+    </a>
+  </nav>
+  <div class="sock-sidebar connecting" id="sockSidebar">
+    <span class="sock-mini-dot"></span><span id="sockSidebarLabel">Đang kết nối...</span>
+  </div>
+  <div class="sidebar-footer">
+    <div class="user-info" id="sidebarUser">...</div>
+    <button class="logout-sb" onclick="logout()">Đăng xuất</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-title">Quản lý người ngồi — Realtime</div>
+    <div class="topbar-right">
+      <input class="search" type="text" placeholder="Tìm mã SV, tên..." id="searchInput" oninput="renderTable()">
+      <span class="clock-badge" id="wallClock">--:--:--</span>
+      <span class="cc-badge" id="ccBadge">0 kết nối</span>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="warn-strip" id="warnStrip">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M8 2L15 14H1L8 2z" stroke="#ea580c" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 7v3M8 11.5v.5" stroke="#ea580c" stroke-width="1.5" stroke-linecap="round"/></svg>
+      <span id="warnText"></span>
+    </div>
+
+    <div class="page-tabs">
+      <button class="ptab active" onclick="switchTab('seats',this)">Ghế đang sử dụng</button>
+      <button class="ptab" onclick="switchTab('logs',this)">Lịch sử</button>
+      <button class="ptab" onclick="switchTab('users',this)">Người dùng</button>
+    </div>
+
+    <!-- SEATS -->
+    <div class="tab-section active" id="tab-seats">
+      <div class="stats">
+        <div class="sc"><p class="sc-label">Tổng ghế</p><p class="sc-num" style="color:#1e293b;" id="st-total">—</p><p class="sc-trend">Tầng 2</p></div>
+        <div class="sc"><p class="sc-label">Đang sử dụng</p><p class="sc-num" style="color:#e11d48;" id="st-occ">—</p><p class="sc-trend">Có người ngồi</p></div>
+        <div class="sc"><p class="sc-label">Giữ chỗ trái phép</p><p class="sc-num" style="color:#d97706;" id="st-hogg">—</p><p class="sc-trend">Để đồ vật</p></div>
+        <div class="sc"><p class="sc-label">Quá giờ (>120ph)</p><p class="sc-num" style="color:#dc2626;" id="st-warn">—</p><p class="sc-trend">Cần xử lý</p></div>
+      </div>
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-hdr-title">Danh sách ghế đang sử dụng</span>
+          <div class="filter-tabs">
+            <button class="ftab active" onclick="setTab('all',this)">Tất cả</button>
+            <button class="ftab" onclick="setTab('occupied',this)">Có người</button>
+            <button class="ftab" onclick="setTab('hogged',this)">Có đồ vật</button>
+            <button class="ftab" onclick="setTab('warn',this)">⚠ Quá giờ</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr>
+              <th style="width:70px;">Ghế</th>
+              <th style="width:150px;">Trạng thái</th>
+              <th style="width:100px;">Mã SV</th>
+              <th>Họ và tên</th>
+              <th style="width:80px;">Bắt đầu</th>
+              <th style="width:160px;">Thời gian ngồi</th>
+              <th style="width:110px;">Thao tác</th>
+            </tr></thead>
+            <tbody id="seatsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOGS -->
+    <div class="tab-section" id="tab-logs">
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-hdr-title">Lịch sử sử dụng ghế</span>
+          <button class="ftab" onclick="loadLogs()">🔄 Tải lại</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr>
+              <th style="width:70px;">Ghế</th>
+              <th style="width:150px;">Hành động</th>
+              <th style="width:100px;">Mã SV</th>
+              <th>Họ và tên</th>
+              <th style="width:130px;">Thời gian</th>
+              <th>Ghi chú</th>
+            </tr></thead>
+            <tbody id="logsBody"><tr class="empty-row"><td colspan="6">Chọn tab để tải...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- USERS -->
+    <div class="tab-section" id="tab-users">
+      <div class="card">
+        <div class="card-hdr"><span class="card-hdr-title">Danh sách người dùng</span></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr>
+              <th>Tài khoản</th><th>Họ và tên</th>
+              <th style="width:100px;">Mã SV</th>
+              <th style="width:100px;">Vai trò</th>
+              <th style="width:130px;">Ngày tạo</th>
+            </tr></thead>
+            <tbody id="usersBody"><tr class="empty-row"><td colspan="5">Chọn tab để tải...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2 id="m-title">Chi tiết ghế</h2>
+    <div id="m-details"></div>
+    <div class="modal-btns" id="m-btns"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const WARN_MIN = 120, NEAR_MIN = 100;
+let seatsData = [], currentTab = 'all';
+const currentUser = getUser();
+
+// ─── Auth guard ───────────────────────────────────────────────
+if (!currentUser || currentUser.role !== 'admin') window.location.href = 'login.html';
+document.getElementById('sidebarUser').textContent = currentUser?.fullName || currentUser?.username;
+function logout() { clearAuth(); window.location.href = 'login.html'; }
+
+// ─── Socket.io ────────────────────────────────────────────────
+const socket = io('http://localhost:5000');
+
+socket.on('connect', () => setSockStatus('connected', '🔗 Đã kết nối'));
+socket.on('disconnect', () => setSockStatus('disconnected', '⚠ Mất kết nối'));
+socket.on('connect_error', () => setSockStatus('disconnected', '✗ Không kết nối được'));
+
+socket.on('seats:update', (data) => {
+  const prevCount = seatsData.length;
+  seatsData = data.filter(s => s.status !== 'available');
+  renderTable(seatsData.length !== prevCount);
+});
+
+socket.on('stats:update', (stats) => {
+  animateNum('st-total', stats.total);
+  animateNum('st-occ',   stats.occupied);
+  animateNum('st-hogg',  stats.hogged);
+  animateNum('st-warn',  stats.overtime);
+
+  const ws = document.getElementById('warnStrip');
+  if (stats.overtime > 0) {
+    const ow = seatsData.filter(s => s.isOvertime);
+    document.getElementById('warnText').innerHTML =
+      `<strong>${stats.overtime} ghế quá ${WARN_MIN} phút:</strong> ` +
+      ow.map(s => `${s.seatId} (${s.occupant?.fullName || '—'})`).join(' • ');
+    ws.classList.add('show');
+  } else { ws.classList.remove('show'); }
+});
+
+socket.on('clients:count', (n) => {
+  document.getElementById('ccBadge').textContent = `${n} kết nối`;
+});
+
+// Khi có sự kiện overtime từ server → hiển thị toast
+socket.on('seat:overtime', ({ message }) => {
+  showToast('⚠ ' + message);
+});
+
+// ─── Render table ─────────────────────────────────────────────
+function fmtTimer(ms) {
+  const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor((s%3600)/60), ss = s%60;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+}
+function startStr(ts) { return new Date(ts).toLocaleTimeString('vi-VN', { hour:'2-digit', minute:'2-digit' }); }
+
+function renderTable(animate = false) {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  let rows = seatsData.filter(s => {
+    if (currentTab === 'warn' && !s.isOvertime) return false;
+    if (currentTab === 'occupied' && s.status !== 'occupied') return false;
+    if (currentTab === 'hogged' && s.status !== 'hogged') return false;
+    if (search && !s.occupant?.studentId?.toLowerCase().includes(search) && !s.occupant?.fullName?.toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  const tb = document.getElementById('seatsBody');
+  if (!rows.length) { tb.innerHTML = `<tr class="empty-row"><td colspan="7">Không có dữ liệu</td></tr>`; return; }
+
+  tb.innerHTML = rows.map(s => {
+    const ms = s.occupant?.startTime ? Date.now() - new Date(s.occupant.startTime).getTime() : 0;
+    const mins = ms / 60000;
+    const isW = s.isOvertime, isN = mins >= NEAR_MIN && !isW;
+    const pct = Math.min(100, Math.round((mins/WARN_MIN)*100));
+    const bc = isW ? '#dc2626' : isN ? '#d97706' : '#3b82f6';
+    const tc = isW ? 't-over' : isN ? 't-near' : 't-ok';
+    const badge = s.status === 'occupied'
+      ? (isW ? `<span class="badge badge-warn"><span class="badge-dot" style="background:#ea580c;"></span>Quá giờ!</span>`
+             : `<span class="badge badge-occ"><span class="badge-dot" style="background:#e11d48;"></span>Đang ngồi</span>`)
+      : (isW ? `<span class="badge badge-warn"><span class="badge-dot" style="background:#ea580c;"></span>Quá giờ!</span>`
+             : `<span class="badge badge-hogg"><span class="badge-dot" style="background:#d97706;"></span>Giữ chỗ</span>`);
+    const ab = isW
+      ? `<button class="action-btn danger" onclick="openDetail('${s.seatId}')">Xử lý ngay</button>`
+      : s.status === 'hogged'
+        ? `<button class="action-btn warn" onclick="openDetail('${s.seatId}')">Xử lý</button>`
+        : `<button class="action-btn" onclick="openDetail('${s.seatId}')">Chi tiết</button>`;
+    return `<tr class="${animate ? 'row-new' : ''}">
+      <td><strong>${s.seatId}</strong></td><td>${badge}</td>
+      <td style="color:#64748b;">${s.occupant?.studentId || '—'}</td>
+      <td>${s.occupant?.fullName || '—'}</td>
+      <td style="color:#64748b;">${s.occupant?.startTime ? startStr(s.occupant.startTime) : '—'}</td>
+      <td>
+        <span class="timer-cell ${tc}" id="tmr-${s.seatId}">${fmtTimer(ms)}</span>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${bc};" id="prog-${s.seatId}"></div></div>
+      </td>
+      <td>${ab}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Tick timers
+setInterval(() => {
+  seatsData.forEach(s => {
+    if (!s.occupant?.startTime) return;
+    const tEl = document.getElementById('tmr-' + s.seatId);
+    const pEl = document.getElementById('prog-' + s.seatId);
+    if (!tEl) return;
+    const ms = Date.now() - new Date(s.occupant.startTime).getTime();
+    const mins = ms/60000, isW = mins>=WARN_MIN, isN = mins>=NEAR_MIN&&!isW;
+    tEl.textContent = fmtTimer(ms);
+    tEl.className = `timer-cell ${isW?'t-over':isN?'t-near':'t-ok'}`;
+    if (pEl) { pEl.style.width = Math.min(100,Math.round((mins/WARN_MIN)*100))+'%'; pEl.style.background = isW?'#dc2626':isN?'#d97706':'#3b82f6'; }
+  });
+}, 1000);
+
+setInterval(() => {
+  document.getElementById('wallClock').textContent = new Date().toLocaleTimeString('vi-VN');
+}, 1000);
+
+function setTab(t, el) {
+  currentTab = t;
+  document.querySelectorAll('.ftab').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderTable();
+}
+
+function switchTab(tab, el) {
+  document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.ptab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+tab).classList.add('active');
+  if (el) el.classList.add('active');
+  if (tab === 'logs') loadLogs();
+  if (tab === 'users') loadUsers();
+}
+
+// ─── Modal ────────────────────────────────────────────────────
+function openDetail(seatId) {
+  const s = seatsData.find(x => x.seatId === seatId); if (!s) return;
+  const ms = s.occupant?.startTime ? Date.now() - new Date(s.occupant.startTime).getTime() : 0;
+  const isW = s.isOvertime;
+  document.getElementById('m-title').textContent = 'Chi tiết ghế ' + seatId + (isW ? ' ⚠️' : '');
+  document.getElementById('m-details').innerHTML = `
+    <div class="dr"><span class="dl">Mã ghế</span><span class="dv">${s.seatId} (Khu ${s.zone})</span></div>
+    <div class="dr"><span class="dl">Trạng thái</span><span class="dv">${s.status==='occupied'?'Đang có người':'Có đồ vật giữ chỗ'}</span></div>
+    <div class="dr"><span class="dl">Mã sinh viên</span><span class="dv">${s.occupant?.studentId||'—'}</span></div>
+    <div class="dr"><span class="dl">Họ và tên</span><span class="dv">${s.occupant?.fullName||'—'}</span></div>
+    <div class="dr"><span class="dl">Giờ bắt đầu</span><span class="dv">${s.occupant?.startTime?startStr(s.occupant.startTime):'—'}</span></div>
+    <div class="dr"><span class="dl">Đã ngồi</span><span class="dv ${isW?'t-over':''}">${fmtTimer(ms)}${isW?' — QUÁ THỜI GIAN':''}</span></div>
+  `;
+  const btns = document.getElementById('m-btns');
+  btns.innerHTML = isW
+    ? `<button class="mbtn" onclick="closeModal()">Đóng</button><button class="mbtn danger" onclick="releaseSeat('${seatId}','Buộc giải phóng — quá giờ')">Buộc giải phóng</button>`
+    : s.status==='hogged'
+      ? `<button class="mbtn" onclick="closeModal()">Đóng</button><button class="mbtn" style="border-color:#fde68a;background:#fffbeb;color:#92400e;" onclick="releaseSeat('${seatId}','Dọn đồ vật')">Dọn đồ vật</button>`
+      : `<button class="mbtn" onclick="closeModal()">Đóng</button><button class="mbtn primary" onclick="releaseSeat('${seatId}','Admin đánh dấu rời')">Đánh dấu rời</button>`;
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+function releaseSeat(seatId, note) {
+  socket.emit('seat:release', { seatId, token: getToken(), note }, (res) => {
+    closeModal();
+    showToast(res.ok ? `Đã giải phóng ghế ${seatId}` : '❌ ' + res.message);
+  });
+}
+
+// ─── Logs & Users (REST) ──────────────────────────────────────
+async function loadLogs() {
+  document.getElementById('logsBody').innerHTML = `<tr class="empty-row"><td colspan="6">Đang tải...</td></tr>`;
+  try {
+    const logs = await apiLogs('limit=50');
+    if (!logs.length) { document.getElementById('logsBody').innerHTML = `<tr class="empty-row"><td colspan="6">Chưa có lịch sử</td></tr>`; return; }
+    const map = { occupied:'Ngồi xuống', released:'Rời đi', reported:'Báo cáo', force_released:'Bị giải phóng' };
+    document.getElementById('logsBody').innerHTML = logs.map(l => `<tr>
+      <td><strong>${l.seatId}</strong></td>
+      <td><span class="log-action la-${l.action}">${map[l.action]||l.action}</span></td>
+      <td style="color:#64748b;">${l.studentId||'—'}</td>
+      <td>${l.fullName||'—'}</td>
+      <td style="color:#64748b;font-size:12px;">${new Date(l.createdAt).toLocaleString('vi-VN')}</td>
+      <td style="color:#94a3b8;font-size:12px;">${l.note||(l.duration?l.duration+'ph':'—')}</td>
+    </tr>`).join('');
+  } catch (err) { document.getElementById('logsBody').innerHTML = `<tr class="empty-row"><td colspan="6" style="color:#e11d48;">Lỗi: ${err.message}</td></tr>`; }
+}
+
+async function loadUsers() {
+  try {
+    const users = await apiUsers();
+    document.getElementById('usersBody').innerHTML = users.map(u => `<tr>
+      <td><strong>${u.username}</strong></td><td>${u.fullName||'—'}</td>
+      <td style="color:#64748b;">${u.studentId||'—'}</td>
+      <td><span class="badge ${u.role==='admin'?'badge-warn':'badge-occ'}">${u.role==='admin'?'Admin':'Sinh viên'}</span></td>
+      <td style="color:#64748b;font-size:12px;">${new Date(u.createdAt).toLocaleDateString('vi-VN')}</td>
+    </tr>`).join('');
+  } catch (err) { showToast('Lỗi tải users: ' + err.message); }
+}
+
+// ─── Helpers ──────────────────────────────────────────────────
+function setSockStatus(state, label) {
+  ['sockSidebar'].forEach(id => {
+    const el = document.getElementById(id);
+    el.className = `sock-sidebar ${state}`;
+    el.innerHTML = `<span class="sock-mini-dot"></span><span>${label}</span>`;
+  });
+}
+function animateNum(id, val) {
+  const el = document.getElementById(id);
+  if (el && el.textContent !== String(val)) {
+    el.textContent = val;
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 300);
+  }
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>

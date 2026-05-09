@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quản lý tài khoản — Smart Library</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',sans-serif;background:#f5f6fa;min-height:100vh;display:flex;}
+.sidebar{width:240px;min-height:100vh;background:#1e293b;display:flex;flex-direction:column;flex-shrink:0;}
+.sidebar-logo{padding:20px;border-bottom:1px solid #334155;}
+.sl-title{font-size:14px;font-weight:600;color:#f1f5f9;}
+.sl-sub{font-size:11px;color:#64748b;margin-top:2px;}
+.sidebar-nav{padding:12px;flex:1;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#94a3b8;font-size:13px;cursor:pointer;text-decoration:none;transition:all .15s;margin-bottom:4px;}
+.nav-item:hover{background:#334155;color:#f1f5f9;}
+.nav-item.active{background:#3b82f6;color:#fff;}
+.nav-icon{width:16px;height:16px;flex-shrink:0;}
+.sidebar-footer{padding:14px 16px;border-top:1px solid #334155;}
+.user-info{font-size:12px;color:#64748b;margin-bottom:8px;}
+.logout-sb{width:100%;padding:7px;border-radius:8px;border:1px solid #334155;background:transparent;color:#94a3b8;font-size:12px;cursor:pointer;transition:all .15s;}
+.logout-sb:hover{background:#334155;color:#fff;}
+.main{flex:1;overflow:auto;}
+.topbar{background:#fff;border-bottom:1px solid #e2e8f0;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;}
+.topbar-title{font-size:15px;font-weight:600;color:#1e293b;}
+.content{padding:24px;}
+.tabs{display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid #e2e8f0;}
+.ptab{font-size:13px;padding:10px 18px;cursor:pointer;color:#64748b;border-bottom:2px solid transparent;background:none;border-top:none;border-left:none;border-right:none;transition:all .15s;font-weight:500;}
+.ptab:hover{color:#1e293b;}
+.ptab.active{color:#1e293b;border-bottom-color:#1e293b;font-weight:600;}
+.tab-section{display:none;}.tab-section.active{display:block;}
+.section-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.section-title{font-size:14px;font-weight:600;color:#1e293b;}
+.btn-add{display:flex;align-items:center;gap:6px;padding:8px 16px;background:#1e293b;color:#fff;border:none;border-radius:8px;font-size:13px;cursor:pointer;transition:background .15s;}
+.btn-add:hover{background:#334155;}
+.card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;}
+table{width:100%;border-collapse:collapse;}
+thead tr{background:#f8fafc;}
+th{padding:11px 16px;text-align:left;font-size:11px;font-weight:600;color:#64748b;border-bottom:1px solid #e2e8f0;text-transform:uppercase;letter-spacing:.04em;}
+td{padding:12px 16px;font-size:13px;color:#1e293b;border-bottom:1px solid #f1f5f9;vertical-align:middle;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:#fafbfc;}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500;}
+.badge-admin{background:#eff6ff;color:#1d4ed8;}
+.badge-student{background:#f0fdf4;color:#15803d;}
+.badge-locked{background:#fff1f2;color:#9f1239;}
+.badge-active{background:#f0fdf4;color:#15803d;}
+.actions{display:flex;gap:6px;}
+.btn-edit{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid #e2e8f0;background:#fff;cursor:pointer;color:#475569;transition:all .15s;}
+.btn-edit:hover{background:#f1f5f9;}
+.btn-lock{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid #fde68a;background:#fffbeb;cursor:pointer;color:#92400e;transition:all .15s;}
+.btn-lock:hover{background:#fef3c7;}
+.btn-del{font-size:12px;padding:5px 12px;border-radius:6px;border:1px solid #fecdd3;background:#fff1f2;cursor:pointer;color:#9f1239;transition:all .15s;}
+.btn-del:hover{background:#fee2e2;}
+.empty-row td{text-align:center;color:#94a3b8;padding:32px;}
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center;}
+.modal-overlay.show{display:flex;}
+.modal{background:#fff;border-radius:16px;border:1px solid #e2e8f0;padding:24px;width:420px;max-width:95vw;}
+.modal-title{font-size:15px;font-weight:600;color:#1e293b;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid #f1f5f9;}
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:12px;font-weight:600;color:#475569;margin-bottom:5px;}
+.field input,.field select{width:100%;padding:9px 12px;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;color:#1e293b;outline:none;transition:border-color .15s;}
+.field input:focus,.field select:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.1);}
+.field input::placeholder{color:#94a3b8;}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.field-hint{font-size:11px;color:#94a3b8;margin-top:4px;}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;}
+.mbtn{font-size:13px;padding:8px 16px;border-radius:8px;border:1px solid #e2e8f0;cursor:pointer;background:#fff;color:#1e293b;transition:all .15s;}
+.mbtn:hover{background:#f1f5f9;}
+.mbtn.primary{background:#1e293b;color:#fff;border-color:#1e293b;}
+.mbtn.primary:hover{background:#334155;}
+.mbtn.danger{background:#fff1f2;color:#9f1239;border-color:#fecdd3;}
+.err-inline{display:none;font-size:12px;color:#9f1239;background:#fff1f2;border:1px solid #fecdd3;border-radius:6px;padding:7px 10px;margin-bottom:12px;}
+.err-inline.show{display:block;}
+.toast{display:none;position:fixed;bottom:24px;right:24px;background:#1e293b;color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;z-index:200;}
+.toast.show{display:block;}
+.confirm-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center;}
+.confirm-overlay.show{display:flex;}
+.confirm-box{background:#fff;border-radius:14px;padding:24px;width:320px;text-align:center;}
+.confirm-box h3{font-size:15px;font-weight:600;color:#1e293b;margin-bottom:8px;}
+.confirm-box p{font-size:13px;color:#64748b;margin-bottom:18px;line-height:1.6;}
+.confirm-btns{display:flex;gap:8px;justify-content:center;}
+</style>
+</head>
+<body>
+<script src="socket.js"></script>
+
+<div class="sidebar">
+  <div class="sidebar-logo">
+    <div class="sl-title">📚 Smart Library</div>
+    <div class="sl-sub">Admin Panel</div>
+  </div>
+  <nav class="sidebar-nav">
+    <a class="nav-item" href="index.html">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1.5" fill="#94a3b8"/><rect x="9" y="1" width="6" height="6" rx="1.5" fill="#94a3b8"/><rect x="1" y="9" width="6" height="6" rx="1.5" fill="#94a3b8"/><rect x="9" y="9" width="6" height="6" rx="1.5" fill="#94a3b8"/></svg>
+      Xem sơ đồ ghế
+    </a>
+    <a class="nav-item" href="admin.html">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><circle cx="6" cy="5" r="3" fill="#94a3b8"/><path d="M1 13c0-2.8 2.2-5 5-5s5 2.2 5 5" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round"/></svg>
+      Quản lý người ngồi
+    </a>
+    <a class="nav-item active" href="accounts.html">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><circle cx="6" cy="5" r="3" fill="#fff"/><path d="M1 13c0-2.8 2.2-5 5-5s5 2.2 5 5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><circle cx="13" cy="5" r="2" fill="#fff" opacity=".7"/><path d="M11 10.5c1.1.3 2 1.3 2 2.5" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".7"/></svg>
+      Quản lý tài khoản
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-info" id="sidebarUser">...</div>
+    <button class="logout-sb" onclick="logout()">Đăng xuất</button>
+  </div>
+</div>
+
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-title">Quản lý tài khoản</div>
+  </div>
+
+  <div class="content">
+    <div class="tabs">
+      <button class="ptab active" onclick="switchTab('admins',this)">Quản trị viên</button>
+      <button class="ptab" onclick="switchTab('students',this)">Sinh viên</button>
+    </div>
+
+    <!-- TAB ADMINS -->
+    <div class="tab-section active" id="tab-admins">
+      <div class="section-hdr">
+        <span class="section-title">Danh sách Quản trị viên</span>
+        <button class="btn-add" onclick="openAdd('admin')">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 2v10M2 7h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+          Thêm Admin
+        </button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr>
+            <th>Tài khoản</th><th>Họ và tên</th><th>Email</th>
+            <th style="width:120px;">Ngày tạo</th><th style="width:140px;">Thao tác</th>
+          </tr></thead>
+          <tbody id="adminsBody"><tr class="empty-row"><td colspan="5">Đang tải...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB STUDENTS -->
+    <div class="tab-section" id="tab-students">
+      <div class="section-hdr">
+        <span class="section-title">Danh sách Sinh viên</span>
+        <button class="btn-add" onclick="openAdd('student')">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 2v10M2 7h10" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+          Thêm Sinh viên
+        </button>
+      </div>
+      <div class="card">
+        <table>
+          <thead><tr>
+            <th>Tài khoản</th><th>Họ và tên</th><th>Mã SV</th>
+            <th>Email</th><th style="width:90px;">Trạng thái</th>
+            <th style="width:120px;">Ngày tạo</th><th style="width:160px;">Thao tác</th>
+          </tr></thead>
+          <tbody id="studentsBody"><tr class="empty-row"><td colspan="7">Đang tải...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal thêm / sửa -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <p class="modal-title" id="modalTitle">Thêm tài khoản</p>
+    <div class="err-inline" id="modalErr"></div>
+    <div id="modalBody"></div>
+    <div class="modal-btns">
+      <button class="mbtn" onclick="closeModal()">Hủy</button>
+      <button class="mbtn primary" id="modalSaveBtn" onclick="saveModal()">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm xoá -->
+<div class="confirm-overlay" id="confirmBox">
+  <div class="confirm-box">
+    <h3 id="confirmTitle">Xác nhận xoá</h3>
+    <p id="confirmMsg">Bạn chắc chắn muốn xoá?</p>
+    <div class="confirm-btns">
+      <button class="mbtn" onclick="closeConfirm()">Hủy</button>
+      <button class="mbtn danger" id="confirmOkBtn">Xoá</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = 'http://localhost:5000/api';
+const currentUser = getUser();
+if (!currentUser || currentUser.role !== 'admin') window.location.href = 'login.html';
+document.getElementById('sidebarUser').textContent = currentUser?.fullName || currentUser?.username;
+
+function logout() { clearAuth(); window.location.href = 'login.html'; }
+
+function authHeader() { return { 'Content-Type':'application/json', Authorization:'Bearer '+getToken() }; }
+
+async function apiFetch(path, opts = {}) {
+  const res  = await fetch(API + path, { headers: authHeader(), ...opts });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.message);
+  return data;
+}
+
+// ── Tab switching ─────────────────────────────────────────────
+let currentTabName = 'admins';
+function switchTab(tab, el) {
+  currentTabName = tab;
+  document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.ptab').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+  el.classList.add('active');
+  if (tab === 'admins')   loadAdmins();
+  if (tab === 'students') loadStudents();
+}
+
+// ── Load admins ───────────────────────────────────────────────
+async function loadAdmins() {
+  try {
+    const admins = await apiFetch('/admin/admins');
+    const tb = document.getElementById('adminsBody');
+    if (!admins.length) { tb.innerHTML=`<tr class="empty-row"><td colspan="5">Chưa có admin nào</td></tr>`; return; }
+    tb.innerHTML = admins.map(a => `<tr>
+      <td><strong>${a.username}</strong> <span class="badge badge-admin">admin</span></td>
+      <td>${a.fullName || '—'}</td>
+      <td style="color:#64748b;">${a.email || '—'}</td>
+      <td style="color:#64748b;font-size:12px;">${new Date(a.createdAt).toLocaleDateString('vi-VN')}</td>
+      <td>
+        <div class="actions">
+          <button class="btn-edit" onclick="openEdit('admin','${a._id}','${a.username}','${a.fullName}','${a.email||''}')">Sửa</button>
+          ${a._id !== currentUser.id ? `<button class="btn-del" onclick="confirmDelete('admin','${a._id}','${a.username}')">Xoá</button>` : '<span style="font-size:11px;color:#94a3b8;">Bạn</span>'}
+        </div>
+      </td>
+    </tr>`).join('');
+  } catch (err) { showToast('Lỗi: ' + err.message); }
+}
+
+// ── Load students ─────────────────────────────────────────────
+async function loadStudents() {
+  try {
+    const users = await apiFetch('/admin/users');
+    const tb = document.getElementById('studentsBody');
+    if (!users.length) { tb.innerHTML=`<tr class="empty-row"><td colspan="7">Chưa có sinh viên nào</td></tr>`; return; }
+    tb.innerHTML = users.map(u => `<tr>
+      <td><strong>${u.username}</strong></td>
+      <td>${u.fullName || '—'}</td>
+      <td style="color:#64748b;">${u.studentId || '—'}</td>
+      <td style="color:#64748b;">${u.email || '—'}</td>
+      <td><span class="badge ${u.isActive ? 'badge-active' : 'badge-locked'}">${u.isActive ? 'Hoạt động' : 'Bị khoá'}</span></td>
+      <td style="color:#64748b;font-size:12px;">${new Date(u.createdAt).toLocaleDateString('vi-VN')}</td>
+      <td>
+        <div class="actions">
+          <button class="btn-edit" onclick="openEdit('student','${u._id}','${u.username}','${u.fullName}','${u.email||''}','${u.studentId||''}')">Sửa</button>
+          <button class="btn-lock" onclick="toggleLock('${u._id}','${u.username}',${u.isActive})">${u.isActive ? 'Khoá' : 'Mở'}</button>
+          <button class="btn-del" onclick="confirmDelete('student','${u._id}','${u.username}')">Xoá</button>
+        </div>
+      </td>
+    </tr>`).join('');
+  } catch (err) { showToast('Lỗi: ' + err.message); }
+}
+
+// ── Modal state ───────────────────────────────────────────────
+let modalMode = null; // 'add-admin' | 'add-student' | 'edit-admin' | 'edit-student'
+let modalId   = null;
+
+function openAdd(type) {
+  modalMode = 'add-' + type;
+  modalId   = null;
+  document.getElementById('modalTitle').textContent = type === 'admin' ? 'Thêm Quản trị viên' : 'Thêm Sinh viên';
+  document.getElementById('modalErr').classList.remove('show');
+  document.getElementById('modalBody').innerHTML = type === 'admin' ? adminForm() : studentForm();
+  document.getElementById('modal').classList.add('show');
+}
+
+function openEdit(type, id, username, fullName, email, studentId = '') {
+  modalMode = 'edit-' + type;
+  modalId   = id;
+  document.getElementById('modalTitle').textContent = type === 'admin' ? 'Sửa Admin' : 'Sửa Sinh viên';
+  document.getElementById('modalErr').classList.remove('show');
+  document.getElementById('modalBody').innerHTML = type === 'admin'
+    ? adminForm(username, fullName, email)
+    : studentForm(username, fullName, email, studentId);
+  document.getElementById('modal').classList.add('show');
+}
+
+function adminForm(username='', fullName='', email='') {
+  return `
+    <div class="row2">
+      <div class="field"><label>Tên đăng nhập *</label>
+        <input id="f-username" value="${username}" ${username?'readonly style="background:#f8fafc;"':''}  placeholder="admin123">
+      </div>
+      <div class="field"><label>Họ và tên *</label>
+        <input id="f-fullName" value="${fullName}" placeholder="Nguyễn Văn A">
+      </div>
+    </div>
+    <div class="field"><label>Email</label>
+      <input id="f-email" type="email" value="${email}" placeholder="admin@library.vn">
+    </div>
+    <div class="field"><label>${username ? 'Mật khẩu mới (để trống nếu không đổi)' : 'Mật khẩu *'}</label>
+      <input id="f-password" type="password" placeholder="Tối thiểu 6 ký tự">
+      ${username ? '<p class="field-hint">Bỏ trống nếu không muốn thay đổi mật khẩu</p>' : ''}
+    </div>`;
+}
+
+function studentForm(username='', fullName='', email='', studentId='') {
+  return `
+    <div class="row2">
+      <div class="field"><label>Tên đăng nhập *</label>
+        <input id="f-username" value="${username}" ${username?'readonly style="background:#f8fafc;"':''}  placeholder="SV12345">
+      </div>
+      <div class="field"><label>Mã sinh viên *</label>
+        <input id="f-studentId" value="${studentId}" placeholder="SV12345">
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>Họ và tên *</label>
+        <input id="f-fullName" value="${fullName}" placeholder="Nguyễn Văn A">
+      </div>
+      <div class="field"><label>Email</label>
+        <input id="f-email" type="email" value="${email}" placeholder="sv@student.vn">
+      </div>
+    </div>
+    <div class="field"><label>${username ? 'Mật khẩu mới (để trống nếu không đổi)' : 'Mật khẩu *'}</label>
+      <input id="f-password" type="password" placeholder="Tối thiểu 6 ký tự">
+      ${username ? '<p class="field-hint">Bỏ trống nếu không muốn thay đổi mật khẩu</p>' : ''}
+    </div>`;
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+function showModalErr(msg) {
+  const el = document.getElementById('modalErr');
+  el.textContent = msg; el.classList.add('show');
+}
+
+async function saveModal() {
+  const username  = document.getElementById('f-username')?.value.trim();
+  const fullName  = document.getElementById('f-fullName')?.value.trim();
+  const email     = document.getElementById('f-email')?.value.trim() || '';
+  const password  = document.getElementById('f-password')?.value || '';
+  const studentId = document.getElementById('f-studentId')?.value.trim() || '';
+
+  document.getElementById('modalErr').classList.remove('show');
+
+  try {
+    if (modalMode === 'add-admin') {
+      if (!username || !fullName || !password) return showModalErr('Vui lòng điền đầy đủ các trường bắt buộc (*)');
+      await apiFetch('/admin/admins', { method:'POST',
+        body: JSON.stringify({ username, fullName, email, password }) });
+      showToast('✅ Đã thêm admin ' + username);
+      closeModal(); loadAdmins();
+
+    } else if (modalMode === 'edit-admin') {
+      const body = {};
+      if (fullName) body.fullName = fullName;
+      if (email)    body.email    = email;
+      if (password) body.password = password;
+      await apiFetch('/admin/admins/' + modalId, { method:'PATCH', body: JSON.stringify(body) });
+      showToast('✅ Đã cập nhật admin');
+      closeModal(); loadAdmins();
+
+    } else if (modalMode === 'add-student') {
+      if (!username || !fullName || !studentId || !password) return showModalErr('Vui lòng điền đầy đủ các trường bắt buộc (*)');
+      await apiFetch('/admin/users', { method:'POST',
+        body: JSON.stringify({ username, fullName, studentId, email, password }) });
+      showToast('✅ Đã thêm sinh viên ' + username);
+      closeModal(); loadStudents();
+
+    } else if (modalMode === 'edit-student') {
+      const body = {};
+      if (fullName)  body.fullName  = fullName;
+      if (studentId) body.studentId = studentId;
+      if (email)     body.email     = email;
+      if (password)  body.password  = password;
+      await apiFetch('/admin/users/' + modalId, { method:'PATCH', body: JSON.stringify(body) });
+      showToast('✅ Đã cập nhật sinh viên');
+      closeModal(); loadStudents();
+    }
+  } catch (err) { showModalErr(err.message); }
+}
+
+// ── Toggle lock ───────────────────────────────────────────────
+async function toggleLock(id, username, isActive) {
+  try {
+    const res = await apiFetch('/admin/users/' + id + '/toggle', { method:'PATCH', body:'{}' });
+    showToast(res.message);
+    loadStudents();
+  } catch (err) { showToast('Lỗi: ' + err.message); }
+}
+
+// ── Delete confirm ────────────────────────────────────────────
+let deleteCallback = null;
+function confirmDelete(type, id, username) {
+  document.getElementById('confirmTitle').textContent = `Xoá ${type === 'admin' ? 'Admin' : 'Sinh viên'}`;
+  document.getElementById('confirmMsg').textContent   = `Xác nhận xoá tài khoản "${username}"? Hành động này không thể hoàn tác.`;
+  deleteCallback = async () => {
+    try {
+      const endpoint = type === 'admin' ? '/admin/admins/' : '/admin/users/';
+      await apiFetch(endpoint + id, { method:'DELETE' });
+      showToast('✅ Đã xoá tài khoản ' + username);
+      closeConfirm();
+      type === 'admin' ? loadAdmins() : loadStudents();
+    } catch (err) { showToast('Lỗi: ' + err.message); closeConfirm(); }
+  };
+  document.getElementById('confirmOkBtn').onclick = deleteCallback;
+  document.getElementById('confirmBox').classList.add('show');
+}
+function closeConfirm() { document.getElementById('confirmBox').classList.remove('show'); }
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── Init ──────────────────────────────────────────────────────
+loadAdmins();
+</script>
+</body>
+</html>

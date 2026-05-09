@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Library — Sơ đồ ghế</title>
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',sans-serif;background:#f5f6fa;min-height:100vh;}
+.topbar{background:#1e293b;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;}
+.topbar-logo{font-size:15px;font-weight:600;color:#fff;}
+.topbar-sub{font-size:12px;color:#94a3b8;margin-top:1px;}
+.topbar-nav{display:flex;gap:8px;}
+.nav-btn{font-size:12px;padding:6px 14px;border-radius:20px;border:1px solid #334155;background:transparent;color:#94a3b8;cursor:pointer;text-decoration:none;transition:all .15s;}
+.nav-btn:hover{background:#334155;color:#fff;}
+.nav-btn.active{background:#3b82f6;border-color:#3b82f6;color:#fff;}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+.user-pill{font-size:12px;color:#cbd5e1;background:#334155;padding:4px 12px;border-radius:20px;}
+.clock{font-size:12px;color:#94a3b8;font-variant-numeric:tabular-nums;}
+/* Socket status */
+.sock-status{display:flex;align-items:center;gap:6px;font-size:11px;padding:4px 10px;border-radius:20px;transition:all .3s;}
+.sock-status.connected{color:#4ade80;background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.25);}
+.sock-status.disconnected{color:#f87171;background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.25);}
+.sock-status.connecting{color:#fbbf24;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.25);}
+.sock-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1.4s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.2;}}
+.logout-btn{font-size:12px;padding:5px 12px;border-radius:20px;border:1px solid #475569;background:transparent;color:#94a3b8;cursor:pointer;}
+.logout-btn:hover{background:#334155;color:#fff;}
+
+.page{max-width:900px;margin:0 auto;padding:24px 16px;}
+
+/* Notification toast (từ server push) */
+.notif-bar{position:fixed;top:70px;right:16px;z-index:200;display:flex;flex-direction:column;gap:8px;max-width:320px;}
+.notif{background:#1e293b;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;border-left:3px solid #3b82f6;animation:slideIn .2s ease;display:flex;align-items:center;gap:8px;}
+.notif.book{border-left-color:#4ade80;}
+.notif.release{border-left-color:#94a3b8;}
+.notif.report{border-left-color:#fbbf24;}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px);}to{opacity:1;transform:translateX(0);}}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px;}
+.sc{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;text-align:center;transition:all .3s;}
+.sc-label{font-size:11px;color:#64748b;margin-bottom:4px;}
+.sc-num{font-size:22px;font-weight:600;transition:all .2s;}
+.sc-num.flash{transform:scale(1.2);}
+.toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;}
+.filters{display:flex;gap:8px;flex-wrap:wrap;}
+.fb{font-size:12px;padding:6px 14px;border-radius:20px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;color:#475569;transition:all .15s;}
+.fb:hover{border-color:#94a3b8;}
+.fb.active{background:#1e293b;color:#fff;border-color:#1e293b;}
+.client-count{font-size:11px;color:#94a3b8;display:flex;align-items:center;gap:6px;}
+.cc-dot{width:7px;height:7px;border-radius:50%;background:#3b82f6;}
+
+.zones{display:flex;flex-direction:column;gap:20px;}
+.zone-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;}
+.zone-hdr{padding:12px 18px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;background:#f8fafc;}
+.zone-hdr-title{font-size:13px;font-weight:600;color:#1e293b;}
+.zone-hdr-sub{font-size:11px;color:#94a3b8;}
+.seat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:16px 18px;}
+.seat{border-radius:10px;padding:12px 8px 10px;cursor:pointer;border:1.5px solid transparent;text-align:center;transition:transform .12s,opacity .15s,background .3s,border-color .3s;position:relative;}
+.seat:hover{transform:translateY(-2px);}
+.seat.hidden{opacity:.2;pointer-events:none;}
+.seat.updated{animation:pop .4s ease;}
+@keyframes pop{0%{transform:scale(1);}50%{transform:scale(1.08);}100%{transform:scale(1);}}
+.seat-icon{width:28px;height:28px;margin:0 auto 6px;display:block;}
+.seat-id{font-size:13px;font-weight:600;}
+.seat-st{font-size:11px;margin-top:2px;}
+.seat-timer{font-size:10px;margin-top:4px;font-variant-numeric:tabular-nums;padding:2px 6px;border-radius:20px;display:inline-block;}
+.s-a{background:#f0fdf4;border-color:#bbf7d0;} .s-a .seat-id{color:#14532d;} .s-a .seat-st{color:#16a34a;}
+.s-h{background:#fffbeb;border-color:#fde68a;} .s-h .seat-id{color:#451a03;} .s-h .seat-st{color:#d97706;}
+.s-o{background:#fff1f2;border-color:#fecdd3;} .s-o .seat-id{color:#4c0519;} .s-o .seat-st{color:#e11d48;}
+.timer-o{background:#fecdd3;color:#9f1239;}
+.timer-h{background:#fde68a;color:#92400e;}
+.legend{display:flex;gap:16px;padding:12px 18px 16px;border-top:1px solid #e2e8f0;background:#f8fafc;flex-wrap:wrap;align-items:center;}
+.li{display:flex;align-items:center;gap:6px;font-size:12px;color:#64748b;}
+.ld{width:9px;height:9px;border-radius:50%;}
+
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;align-items:center;justify-content:center;}
+.modal-overlay.show{display:flex;}
+.modal{background:#fff;border-radius:16px;border:1px solid #e2e8f0;padding:24px;width:300px;text-align:center;}
+.modal h2{font-size:16px;font-weight:600;color:#1e293b;margin-bottom:8px;}
+.modal p{font-size:13px;color:#64748b;margin-bottom:20px;line-height:1.6;}
+.modal-btns{display:flex;gap:10px;justify-content:center;}
+.mbtn{font-size:13px;padding:8px 18px;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;background:#fff;color:#1e293b;transition:all .15s;}
+.mbtn:hover{background:#f1f5f9;}
+.mbtn.primary{background:#1e293b;color:#fff;border-color:#1e293b;}
+.mbtn.danger{background:#fff1f2;color:#9f1239;border-color:#fecdd3;}
+</style>
+</head>
+<body>
+<script src="socket.js"></script>
+
+<div class="topbar">
+  <div>
+    <div class="topbar-logo">📚 Smart Library</div>
+    <div class="topbar-sub">Thư viện Đại học — Tầng 2</div>
+  </div>
+  <div class="topbar-nav">
+    <a class="nav-btn active" href="index.html">Sơ đồ ghế</a>
+    <a class="nav-btn" href="admin.html" id="adminLink" style="display:none;">Quản trị</a>
+  </div>
+  <div class="topbar-right">
+    <span class="user-pill" id="userPill">Khách</span>
+    <span class="clock" id="wallClock">--:--:--</span>
+    <div class="sock-status connecting" id="sockStatus">
+      <span class="sock-dot"></span><span id="sockLabel">Đang kết nối...</span>
+    </div>
+    <button class="logout-btn" onclick="logout()" id="logoutBtn" style="display:none;">Đăng xuất</button>
+  </div>
+</div>
+
+<div class="notif-bar" id="notifBar"></div>
+
+<div class="page">
+  <div class="stats">
+    <div class="sc"><p class="sc-label">Tổng ghế</p><p class="sc-num" style="color:#1e293b;" id="s-total">—</p></div>
+    <div class="sc"><p class="sc-label">Còn trống</p><p class="sc-num" style="color:#16a34a;" id="s-avail">—</p></div>
+    <div class="sc"><p class="sc-label">Có đồ vật</p><p class="sc-num" style="color:#d97706;" id="s-hogg">—</p></div>
+    <div class="sc"><p class="sc-label">Có người</p><p class="sc-num" style="color:#e11d48;" id="s-occ">—</p></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="filters">
+      <button class="fb active" onclick="filter('all',this)">Tất cả</button>
+      <button class="fb" onclick="filter('available',this)">Còn trống</button>
+      <button class="fb" onclick="filter('hogged',this)">Có đồ vật</button>
+      <button class="fb" onclick="filter('occupied',this)">Có người</button>
+    </div>
+    <div class="client-count"><span class="cc-dot"></span><span id="ccLabel">0 người đang xem</span></div>
+  </div>
+
+  <div class="zones" id="zones"><p style="text-align:center;padding:40px;color:#94a3b8;">Đang kết nối server...</p></div>
+
+  <div class="legend" style="margin-top:16px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;">
+    <div class="li"><div class="ld" style="background:#16a34a;"></div>Còn trống</div>
+    <div class="li"><div class="ld" style="background:#d97706;"></div>Có đồ vật</div>
+    <div class="li"><div class="ld" style="background:#e11d48;"></div>Đang có người</div>
+    <span style="margin-left:auto;font-size:11px;color:#94a3b8;">Realtime qua Socket.io</span>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h2 id="m-title"></h2><p id="m-body"></p>
+    <div class="modal-btns" id="m-btns"></div>
+  </div>
+</div>
+
+<script>
+const ICONS = {
+  available:`<svg class="seat-icon" viewBox="0 0 28 28" fill="none"><rect x="4" y="16" width="20" height="4" rx="2" fill="#16a34a"/><rect x="6" y="5" width="16" height="11" rx="2.5" fill="#4ade80"/><rect x="6" y="20" width="3" height="4" rx="1.5" fill="#16a34a"/><rect x="19" y="20" width="3" height="4" rx="1.5" fill="#16a34a"/></svg>`,
+  hogged:   `<svg class="seat-icon" viewBox="0 0 28 28" fill="none"><rect x="4" y="16" width="20" height="4" rx="2" fill="#d97706"/><rect x="6" y="5" width="16" height="11" rx="2.5" fill="#fbbf24"/><rect x="6" y="20" width="3" height="4" rx="1.5" fill="#d97706"/><rect x="19" y="20" width="3" height="4" rx="1.5" fill="#d97706"/><rect x="9" y="8" width="10" height="6" rx="1.5" fill="#92400e" opacity=".5"/></svg>`,
+  occupied: `<svg class="seat-icon" viewBox="0 0 28 28" fill="none"><rect x="4" y="16" width="20" height="4" rx="2" fill="#e11d48"/><rect x="6" y="5" width="16" height="11" rx="2.5" fill="#fda4af"/><rect x="6" y="20" width="3" height="4" rx="1.5" fill="#e11d48"/><rect x="19" y="20" width="3" height="4" rx="1.5" fill="#e11d48"/><circle cx="14" cy="10" r="3" fill="#be123c" opacity=".7"/></svg>`,
+};
+const LABELS = { available:'Còn trống', hogged:'Có đồ vật', occupied:'Có người' };
+
+let seatsData = [];
+let currentFilter = 'all';
+const currentUser = getUser();
+
+// ─── UI init ─────────────────────────────────────────────────
+if (currentUser) {
+  document.getElementById('userPill').textContent = currentUser.fullName || currentUser.username;
+  document.getElementById('logoutBtn').style.display = 'block';
+  if (currentUser.role === 'admin') document.getElementById('adminLink').style.display = 'block';
+}
+
+// ─── Socket.io ───────────────────────────────────────────────
+const socket = io('http://localhost:5000');
+
+socket.on('connect', () => {
+  setSockStatus('connected', '🔗 Đã kết nối');
+});
+socket.on('disconnect', () => {
+  setSockStatus('disconnected', '⚠ Mất kết nối');
+});
+socket.on('connect_error', () => {
+  setSockStatus('disconnected', '✗ Không thể kết nối');
+  document.getElementById('zones').innerHTML = `<p style="text-align:center;padding:40px;color:#e11d48;">❌ Không thể kết nối server. Hãy chắc chắn backend đang chạy tại localhost:5000</p>`;
+});
+
+// Nhận snapshot + updates từ server
+socket.on('seats:update', (data) => {
+  const prevIds = seatsData.map(s => s.seatId + s.status).join(',');
+  seatsData = data;
+  const newIds = data.map(s => s.seatId + s.status).join(',');
+  renderSeats(prevIds !== newIds);
+});
+
+socket.on('stats:update', (stats) => {
+  animateNum('s-total', stats.total);
+  animateNum('s-avail', stats.available);
+  animateNum('s-hogg',  stats.hogged);
+  animateNum('s-occ',   stats.occupied);
+});
+
+socket.on('clients:count', (n) => {
+  document.getElementById('ccLabel').textContent = `${n} người đang xem`;
+});
+
+// Push notifications từ server
+socket.on('seat:notification', ({ type, seatId, message }) => {
+  pushNotif(type, message);
+});
+
+// ─── Render ───────────────────────────────────────────────────
+function fmtTimer(ms) {
+  const s = Math.floor(ms/1000), h = Math.floor(s/3600), m = Math.floor((s%3600)/60), ss = s%60;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+}
+
+function renderSeats(animate = false) {
+  const zones = [...new Set(seatsData.map(s => s.zone))].sort();
+  const el = document.getElementById('zones');
+  el.innerHTML = '';
+  zones.forEach(z => {
+    const seats = seatsData.filter(s => s.zone === z);
+    const avail = seats.filter(s => s.status === 'available').length;
+    const zDiv = document.createElement('div'); zDiv.className = 'zone-card';
+    zDiv.innerHTML = `<div class="zone-hdr"><span class="zone-hdr-title">Khu vực ${z}</span><span class="zone-hdr-sub">${avail}/${seats.length} trống</span></div>`;
+    const grid = document.createElement('div'); grid.className = 'seat-grid';
+    seats.forEach(seat => {
+      const hidden = (currentFilter !== 'all' && seat.status !== currentFilter) ? 'hidden' : '';
+      const sc = `s-${seat.status[0]}`;
+      const ms = seat.occupant?.startTime ? Date.now() - new Date(seat.occupant.startTime).getTime() : 0;
+      let timer = '';
+      if (seat.status !== 'available') {
+        const tc = seat.status === 'occupied' ? 'timer-o' : 'timer-h';
+        timer = `<span class="seat-timer ${tc}" id="tmr-${seat.seatId}">${fmtTimer(ms)}</span>`;
+      }
+      const btn = document.createElement('div');
+      btn.className = `seat ${sc} ${hidden}${animate ? ' updated' : ''}`;
+      btn.innerHTML = `${ICONS[seat.status]}<p class="seat-id">${seat.seatId}</p><p class="seat-st">${LABELS[seat.status]}</p>${timer}`;
+      btn.onclick = () => openModal(seat.seatId);
+      grid.appendChild(btn);
+    });
+    zDiv.appendChild(grid); el.appendChild(zDiv);
+  });
+}
+
+// Tick timers mỗi giây (chỉ cập nhật text, không re-render toàn bộ)
+setInterval(() => {
+  seatsData.forEach(seat => {
+    if (!seat.occupant?.startTime) return;
+    const el = document.getElementById('tmr-' + seat.seatId);
+    if (!el) return;
+    el.textContent = fmtTimer(Date.now() - new Date(seat.occupant.startTime).getTime());
+  });
+}, 1000);
+
+// Wall clock
+setInterval(() => {
+  document.getElementById('wallClock').textContent = new Date().toLocaleTimeString('vi-VN');
+}, 1000);
+
+// ─── Modal ────────────────────────────────────────────────────
+function openModal(seatId) {
+  const seat = seatsData.find(s => s.seatId === seatId); if (!seat) return;
+  document.getElementById('m-title').textContent = 'Ghế ' + seatId;
+  const btns = document.getElementById('m-btns');
+  const ms = seat.occupant?.startTime ? Date.now() - new Date(seat.occupant.startTime).getTime() : 0;
+
+  if (seat.status === 'available') {
+    document.getElementById('m-body').textContent = 'Ghế đang trống. Bạn muốn đặt chỗ không?';
+    if (!currentUser) {
+      btns.innerHTML = `<button class="mbtn" onclick="closeModal()">Đóng</button><button class="mbtn primary" onclick="window.location.href='login.html'">Đăng nhập để đặt</button>`;
+    } else {
+      btns.innerHTML = `<button class="mbtn" onclick="closeModal()">Hủy</button><button class="mbtn primary" onclick="bookSeat('${seatId}')">Đặt chỗ</button>`;
+    }
+  } else if (seat.status === 'hogged') {
+    document.getElementById('m-body').textContent = `Có đồ vật giữ chỗ — đã để ${fmtTimer(ms)}`;
+    btns.innerHTML = `<button class="mbtn" onclick="closeModal()">Đóng</button><button class="mbtn danger" onclick="reportSeat('${seatId}')">Báo cáo</button>`;
+  } else {
+    const name = seat.occupant?.fullName || 'Không rõ';
+    document.getElementById('m-body').textContent = `Đang có người (${name}) — ${fmtTimer(ms)}`;
+    btns.innerHTML = `<button class="mbtn primary" onclick="closeModal()">Đã hiểu</button>`;
+  }
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+// ─── Socket actions ───────────────────────────────────────────
+function bookSeat(seatId) {
+  socket.emit('seat:book', { seatId, token: getToken() }, (res) => {
+    closeModal();
+    if (!res.ok) pushNotif('report', '❌ ' + res.message);
+  });
+}
+function reportSeat(seatId) {
+  socket.emit('seat:report', { seatId, token: getToken(), note: 'Báo cáo giữ chỗ trái phép' }, (res) => {
+    closeModal();
+    pushNotif('report', res.ok ? `Đã báo cáo ghế ${seatId}` : '❌ ' + res.message);
+  });
+}
+
+// ─── Helpers ──────────────────────────────────────────────────
+function filter(type, el) {
+  currentFilter = type;
+  document.querySelectorAll('.fb').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderSeats();
+}
+function setSockStatus(state, label) {
+  const el = document.getElementById('sockStatus');
+  el.className = 'sock-status ' + state;
+  el.innerHTML = `<span class="sock-dot"></span><span>${label}</span>`;
+}
+function animateNum(id, val) {
+  const el = document.getElementById(id);
+  if (el && el.textContent !== String(val)) {
+    el.textContent = val;
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 300);
+  }
+}
+function pushNotif(type, message) {
+  const bar = document.getElementById('notifBar');
+  const n = document.createElement('div');
+  n.className = `notif ${type}`;
+  n.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><circle cx="7" cy="7" r="6" stroke="currentColor" stroke-width="1.5" opacity=".6"/></svg> ${message}`;
+  bar.appendChild(n);
+  setTimeout(() => n.remove(), 4000);
+}
+function logout() { clearAuth(); window.location.href = 'login.html'; }
+</script>
+</body>
+</html>
